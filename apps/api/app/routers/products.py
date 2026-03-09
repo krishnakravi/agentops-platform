@@ -36,7 +36,8 @@ async def list_products(
     if category:
         query = query.where(Product.category == category)
     if search:
-        query = query.where(Product.name.ilike(f"%{search}%"))
+        safe_search = search.replace("%", r"\%").replace("_", r"\_")
+        query = query.where(Product.name.ilike(f"%{safe_search}%"))
 
     # Count
     count_q = select(func.count()).select_from(query.subquery())

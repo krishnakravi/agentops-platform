@@ -44,7 +44,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://agentops:${POSTGRES_PASSWORD:-agentops_dev_2024}@postgres:5432/agentops
       REDIS_URL: redis://redis:6379/0
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       SHOPIFY_API_KEY: ${SHOPIFY_API_KEY:-}
@@ -63,6 +63,12 @@ services:
       - ../apps/api:/app
       - ../packages:/packages
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # Next.js Dashboard
   web:
@@ -104,6 +110,13 @@ services:
       - ../packages/agents:/app/agents
       - ../apps/api/app:/app/api_app
     command: python -m agents.supervisor --worker
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os; exit(0 if os.path.exists('/tmp/agent-worker-healthy') else 1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    stop_grace_period: 30s
 
 volumes:
   postgres_data:

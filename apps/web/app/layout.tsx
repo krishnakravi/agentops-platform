@@ -24,7 +24,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background font-sans antialiased">
         <div className="flex min-h-screen">
           <Sidebar />
-          <div className="flex-1 ml-64">
+          <div className="flex-1 lg:ml-64">
             <Topbar />
             <main className="p-6">{children}</main>
           </div>

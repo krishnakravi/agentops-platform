@@ -226,9 +226,6 @@ class SafetyAgent(BaseAgent):
             if change_pct < 0:  # price decrease
                 # Look for recent low-stock alerts on the same product
                 product_id = action.parameters.get("product_id", "")
-                for past in self._review_history[-20:]:
-                    # We only have ActionResults here, so check pending
-                    pass
                 for pending in self._pending_actions:
                     if (
                         pending.action_type == "reorder_alert"

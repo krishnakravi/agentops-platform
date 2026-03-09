@@ -92,7 +92,14 @@ async def refresh_tokens(db: AsyncSession, refresh_token: str) -> TokenResponse:
             detail="User not found.",
         )
 
-    new_access = create_access_token(user.id, merchant_id)
-    new_refresh = create_refresh_token(user.id, merchant_id)
+    # Verify merchant_id from token matches the user's actual merchant
+    if user.merchant_id != merchant_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token merchant mismatch.",
+        )
+
+    new_access = create_access_token(user.id, user.merchant_id)
+    new_refresh = create_refresh_token(user.id, user.merchant_id)
 
     return TokenResponse(access_token=new_access, refresh_token=new_refresh)

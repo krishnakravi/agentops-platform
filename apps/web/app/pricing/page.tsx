@@ -390,7 +390,7 @@ export default function PricingPage() {
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
                   <History className="h-4 w-4" />
-                  Price History — Wireless Earbuds Pro
+                  Price History — {products.find((p) => p.id === (selectedProduct || "1"))?.name || "Select a product"}
                 </CardTitle>
                 <div className="flex gap-2">
                   {products.map((p) => (
