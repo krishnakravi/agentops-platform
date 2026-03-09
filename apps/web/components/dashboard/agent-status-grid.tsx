@@ -6,14 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { DollarSign, Package, BarChart3, Shield } from "lucide-react";
 import type { Agent } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
+import { useApi } from "@/lib/hooks";
 
-const MOCK_AGENTS: Agent[] = [
+const FALLBACK_AGENTS: Agent[] = [
   {
     id: "pricing-agent",
     name: "Pricing Agent",
     type: "pricing",
     status: "active",
-    model: "GPT-4o",
+    model: "Claude Sonnet 4",
     lastAction: "Adjusted Wireless Earbuds Pro price",
     lastActionTime: new Date(Date.now() - 30000),
     actionsToday: 47,
@@ -27,7 +28,7 @@ const MOCK_AGENTS: Agent[] = [
     name: "Inventory Agent",
     type: "inventory",
     status: "active",
-    model: "GPT-4o",
+    model: "Claude Sonnet 4",
     lastAction: "Triggered reorder for Smart Watch Ultra",
     lastActionTime: new Date(Date.now() - 120000),
     actionsToday: 23,
@@ -41,7 +42,7 @@ const MOCK_AGENTS: Agent[] = [
     name: "Analytics Agent",
     type: "analytics",
     status: "idle",
-    model: "Claude 3.5 Sonnet",
+    model: "Claude Haiku 4.5",
     lastAction: "Generated weekly performance report",
     lastActionTime: new Date(Date.now() - 1200000),
     actionsToday: 8,
@@ -55,7 +56,7 @@ const MOCK_AGENTS: Agent[] = [
     name: "Safety Reviewer",
     type: "safety",
     status: "active",
-    model: "Claude 3.5 Sonnet",
+    model: "Claude Opus 4",
     lastAction: "Approved batch of 5 price changes",
     lastActionTime: new Date(Date.now() - 480000),
     actionsToday: 15,
@@ -65,6 +66,13 @@ const MOCK_AGENTS: Agent[] = [
     description: "Reviews and validates agent decisions against safety guardrails",
   },
 ];
+
+const MODEL_MAP: Record<string, string> = {
+  pricing: "Claude Sonnet 4",
+  inventory: "Claude Sonnet 4",
+  analytics: "Claude Haiku 4.5",
+  safety: "Claude Opus 4",
+};
 
 const agentIcons: Record<string, React.ReactNode> = {
   pricing: <DollarSign className="h-5 w-5" />,
@@ -80,10 +88,39 @@ const agentAccentColors: Record<string, string> = {
   safety: "text-amber-400 bg-amber-400/10",
 };
 
+interface APIAgentConfig {
+  agent_type: string;
+  enabled: boolean;
+  autonomy_level: string;
+  max_daily_actions: number;
+}
+
 export function AgentStatusGrid() {
+  const { data: apiAgents } = useApi<APIAgentConfig[]>(
+    "/api/agents",
+    []
+  );
+
+  // Merge API data with fallback display data
+  const agents = FALLBACK_AGENTS.map((fallback) => {
+    const apiAgent = apiAgents?.find(
+      (a) => a.agent_type === fallback.type
+    );
+    if (apiAgent) {
+      return {
+        ...fallback,
+        enabled: apiAgent.enabled,
+        status: apiAgent.enabled ? ("active" as const) : ("paused" as const),
+        autonomyLevel: apiAgent.autonomy_level as Agent["autonomyLevel"],
+        model: MODEL_MAP[fallback.type] || fallback.model,
+      };
+    }
+    return fallback;
+  });
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {MOCK_AGENTS.map((agent) => (
+      {agents.map((agent) => (
         <Card key={agent.id} className="group hover:border-primary/30 transition-colors">
           <CardContent className="p-4">
             <div className="flex items-start justify-between">
@@ -127,4 +164,4 @@ export function AgentStatusGrid() {
   );
 }
 
-export { MOCK_AGENTS };
+export { FALLBACK_AGENTS as MOCK_AGENTS };

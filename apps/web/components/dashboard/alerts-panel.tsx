@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { AlertTriangle, CheckCircle, Info, X } from "lucide-react";
 import type { Alert } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
+import { useApi } from "@/lib/hooks";
 
-const MOCK_ALERTS: Alert[] = [
+const FALLBACK_ALERTS: Alert[] = [
   {
     id: "1",
     title: "Price Change Requires Approval",
@@ -55,6 +56,36 @@ const MOCK_ALERTS: Alert[] = [
   },
 ];
 
+interface APIAlert {
+  id: number;
+  type: string;
+  severity: string;
+  title: string;
+  message: string;
+  acknowledged: boolean;
+  created_at: string;
+}
+
+const AGENT_TYPE_SOURCE: Record<string, string> = {
+  price_alert: "Pricing Agent",
+  inventory_alert: "Inventory Agent",
+  anomaly: "Analytics Agent",
+  system: "System",
+};
+
+function mapAPIAlerts(apiAlerts: APIAlert[]): Alert[] {
+  return apiAlerts.map((a) => ({
+    id: String(a.id),
+    title: a.title,
+    message: a.message,
+    severity: a.severity as Alert["severity"],
+    source: AGENT_TYPE_SOURCE[a.type] || a.type,
+    timestamp: new Date(a.created_at),
+    read: a.acknowledged,
+    actionRequired: a.severity === "critical" || a.severity === "warning",
+  }));
+}
+
 const severityIcons = {
   critical: <AlertTriangle className="h-4 w-4 text-red-400" />,
   warning: <AlertTriangle className="h-4 w-4 text-amber-400" />,
@@ -62,7 +93,20 @@ const severityIcons = {
 };
 
 export function AlertsPanel() {
-  const [alerts, setAlerts] = React.useState(MOCK_ALERTS);
+  const { data: overview } = useApi<{ recent_alerts?: APIAlert[] }>(
+    "/api/dashboard/overview",
+    { recent_alerts: [] }
+  );
+
+  const [alerts, setAlerts] = React.useState<Alert[]>(FALLBACK_ALERTS);
+  const [initialized, setInitialized] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!initialized && overview?.recent_alerts && overview.recent_alerts.length > 0) {
+      setAlerts(mapAPIAlerts(overview.recent_alerts));
+      setInitialized(true);
+    }
+  }, [overview, initialized]);
 
   const dismissAlert = (id: string) => {
     setAlerts((prev) => prev.filter((a) => a.id !== id));
