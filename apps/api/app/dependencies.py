@@ -31,7 +31,10 @@ async def get_current_user(
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
         user_id: str | None = payload.get("sub")
+        token_type: str | None = payload.get("type")
         if user_id is None:
+            raise credentials_exception
+        if token_type != "access":
             raise credentials_exception
     except JWTError:
         raise credentials_exception
