@@ -42,7 +42,14 @@ def random_past(days_back: int = 30) -> datetime:
 
 
 async def seed():
-    # Create tables
+    # Safety: refuse to run in production
+    import os
+    env = os.environ.get("ENVIRONMENT", "development")
+    if env == "production":
+        print("ERROR: Seed script cannot run in production (ENVIRONMENT=production). Aborting.")
+        sys.exit(1)
+
+    # Create tables (destructive — only for dev/staging)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)

@@ -17,7 +17,7 @@ Autonomous Agent Operations Dashboard for e-commerce merchants. Multi-agent syst
 | Agents | Python, Claude Agent SDK patterns, async event-driven |
 | Database | PostgreSQL 16 + Redis 7 |
 | Deployment | Docker Compose, GitHub Actions CI |
-| Observability | OpenTelemetry, structured logging |
+| Observability | structlog (agents), request logging middleware (API) — OpenTelemetry planned |
 
 ## Code Conventions
 
