@@ -5,7 +5,7 @@ and competitive pricing data.
 """
 
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -124,7 +124,7 @@ class AmazonMCPServer(BaseMCPServer):
                     category=attrs.get("product_type", ""),
                     status="active",
                 ))
-            self._last_sync = datetime.utcnow()
+            self._last_sync = datetime.now(timezone.utc)
             return products
         except Exception:
             return []
@@ -277,7 +277,7 @@ class AmazonMCPServer(BaseMCPServer):
                     status=order.get("OrderStatus", "Pending").lower(),
                     customer_email=order.get("BuyerInfo", {}).get("BuyerEmail"),
                     created_at=datetime.fromisoformat(
-                        order.get("PurchaseDate", datetime.utcnow().isoformat()).replace("Z", "+00:00")
+                        order.get("PurchaseDate", datetime.now(timezone.utc).isoformat()).replace("Z", "+00:00")
                     ),
                 ))
             return orders

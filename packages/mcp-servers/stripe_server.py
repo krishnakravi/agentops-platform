@@ -5,7 +5,7 @@ revenue analytics, and financial reporting.
 """
 
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -96,7 +96,7 @@ class StripeMCPServer(BaseMCPServer):
                     category=product.get("metadata", {}).get("category", ""),
                     status="active" if product.get("active") else "inactive",
                 ))
-            self._last_sync = datetime.utcnow()
+            self._last_sync = datetime.now(timezone.utc)
             return products
         except Exception:
             return []

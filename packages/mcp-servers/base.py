@@ -1,7 +1,7 @@
 """Base MCP server interface for all marketplace integrations."""
 
 from abc import ABC, abstractmethod
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -20,7 +20,7 @@ class MCPToolResult(BaseModel):
     success: bool
     data: Any = None
     error: str | None = None
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     provider: str = ""
     tool_name: str = ""
     execution_ms: float = 0.0
@@ -40,7 +40,7 @@ class ProductData(BaseModel):
     image_url: str | None = None
     category: str | None = None
     status: str = "active"
-    last_synced: datetime = Field(default_factory=datetime.utcnow)
+    last_synced: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class OrderData(BaseModel):
@@ -55,7 +55,7 @@ class OrderData(BaseModel):
     status: str = "pending"
     items_count: int = 0
     customer_email: str | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class CompetitorPrice(BaseModel):
@@ -65,7 +65,7 @@ class CompetitorPrice(BaseModel):
     price: float
     currency: str = "USD"
     url: str | None = None
-    last_checked: datetime = Field(default_factory=datetime.utcnow)
+    last_checked: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class BaseMCPServer(ABC):

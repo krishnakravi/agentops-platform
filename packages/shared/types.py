@@ -4,7 +4,7 @@ These types are the canonical definitions shared between the API,
 agent system, and MCP integrations.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -83,7 +83,7 @@ class ProposedAction(BaseModel):
     reasoning: str = ""
     estimated_impact: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ActionResult(BaseModel):
@@ -93,7 +93,7 @@ class ActionResult(BaseModel):
     result_data: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
     execution_ms: float = 0.0
-    executed_at: datetime = Field(default_factory=datetime.utcnow)
+    executed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class AgentContext(BaseModel):
@@ -139,7 +139,7 @@ class PlatformEvent(BaseModel):
     merchant_id: str
     agent_type: AgentType | None = None
     data: dict[str, Any] = Field(default_factory=dict)
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # ─── Dashboard Models ──────────────────────────────────────────────

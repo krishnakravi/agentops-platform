@@ -5,7 +5,7 @@ order management, and analytics.
 """
 
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -133,7 +133,7 @@ class ShopifyMCPServer(BaseMCPServer):
                     category=node.get("productType", ""),
                     status=node.get("status", "active").lower(),
                 ))
-            self._last_sync = datetime.utcnow()
+            self._last_sync = datetime.now(timezone.utc)
             return products
         except Exception as e:
             return []
