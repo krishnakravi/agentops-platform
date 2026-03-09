@@ -1,0 +1,16 @@
+node_modules
+.next
+__pycache__
+*.pyc
+.git
+.env
+.env.local
+*.pem
+*.key
+docker/volumes
+coverage
+.pytest_cache
+htmlcov
+.vscode
+.idea
+*.log

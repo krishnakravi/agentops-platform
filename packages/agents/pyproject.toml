@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentops-agents"
+version = "0.1.0"
+description = "AI agent orchestration layer for AgentOps e-commerce platform"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.5,<3",
+    "httpx>=0.25,<1",
+    "redis>=5.0,<6",
+    "asyncpg>=0.29,<1",
+    "structlog>=23.2,<25",
+    "tenacity>=8.2,<10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4,<9",
+    "pytest-asyncio>=0.23,<1",
+    "pytest-cov>=4.1,<6",
+    "respx>=0.21,<1",
+    "fakeredis>=2.20,<3",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+where = ["."]

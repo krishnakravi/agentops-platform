@@ -1,0 +1,110 @@
+version: "3.9"
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: agentops-postgres
+    environment:
+      POSTGRES_USER: agentops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentops_dev_2024}
+      POSTGRES_DB: agentops
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentops"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for working memory + event bus
+  redis:
+    image: redis:7-alpine
+    container_name: agentops-redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI Backend
+  api:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.api
+    container_name: agentops-api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://agentops:${POSTGRES_PASSWORD:-agentops_dev_2024}@postgres:5432/agentops
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SHOPIFY_API_KEY: ${SHOPIFY_API_KEY:-}
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      AMAZON_SP_API_KEY: ${AMAZON_SP_API_KEY:-}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../apps/api:/app
+      - ../packages:/packages
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Next.js Dashboard
+  web:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.web
+    container_name: agentops-web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_WS_URL: ws://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ../apps/web:/app
+      - /app/node_modules
+      - /app/.next
+
+  # Agent Worker (runs autonomous agent loops)
+  agent-worker:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.agent
+    container_name: agentops-agent-worker
+    environment:
+      DATABASE_URL: postgresql+asyncpg://agentops:${POSTGRES_PASSWORD:-agentops_dev_2024}@postgres:5432/agentops
+      REDIS_URL: redis://redis:6379/0
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      AGENT_POLL_INTERVAL: ${AGENT_POLL_INTERVAL:-60}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../packages/agents:/app/agents
+      - ../apps/api/app:/app/api_app
+    command: python -m agents.supervisor --worker
+
+volumes:
+  postgres_data:
+  redis_data:

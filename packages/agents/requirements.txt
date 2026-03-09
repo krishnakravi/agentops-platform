@@ -1,0 +1,13 @@
+pydantic>=2.5,<3
+httpx>=0.25,<1
+redis>=5.0,<6
+asyncpg>=0.29,<1
+structlog>=23.2,<25
+tenacity>=8.2,<10
+
+# Dev dependencies
+pytest>=7.4,<9
+pytest-asyncio>=0.23,<1
+pytest-cov>=4.1,<6
+respx>=0.21,<1
+fakeredis>=2.20,<3

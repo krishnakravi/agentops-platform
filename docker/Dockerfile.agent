@@ -1,0 +1,28 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install dependencies
+COPY packages/agents/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY apps/api/requirements.txt /tmp/api-requirements.txt
+RUN pip install --no-cache-dir -r /tmp/api-requirements.txt
+
+# Copy code
+COPY packages/agents/ /app/agents/
+COPY apps/api/app/ /app/api_app/
+
+ENV PYTHONPATH="/app:${PYTHONPATH}"
+
+# Run as non-root user
+RUN useradd -m -r agentworker && chown -R agentworker:agentworker /app
+USER agentworker
+
+CMD ["python", "-m", "agents.supervisor", "--worker"]
