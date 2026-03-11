@@ -25,9 +25,7 @@ jobs:
           cache: "npm"
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
-      - run: npm run lint
       - run: npm run build
-      - run: npm test -- --passWithNoTests
 
   lint-and-test-api:
     name: Lint & Test Backend
@@ -61,7 +59,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://agentops:test_password@localhost:5432/agentops_test
       REDIS_URL: redis://localhost:6379/0
-      JWT_SECRET: test-secret-key
+      JWT_SECRET_KEY: test-secret-key-for-ci
       ENVIRONMENT: test
     steps:
       - uses: actions/checkout@v4

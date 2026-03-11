@@ -10,8 +10,6 @@ from pathlib import Path
 # Add the api directory to the path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import async_session_factory, engine
 from app.models import Base
@@ -22,6 +20,7 @@ from app.models.channel import Channel, ChannelName, ChannelStatus
 from app.models.integration import Integration, IntegrationProvider, IntegrationStatus
 from app.models.inventory import Inventory
 from app.models.merchant import Merchant, PlanType
+from app.models.order import Order, OrderStatus
 from app.models.price_history import DecidedBy, PriceHistory
 from app.models.product import Product
 from app.models.user import User, UserRole
@@ -296,6 +295,46 @@ async def seed():
             db.add(alert)
         await db.flush()
 
+        # --- Orders (200 realistic orders over last 30 days) ---
+        customer_domains = ["gmail.com", "yahoo.com", "outlook.com", "icloud.com", "hotmail.com"]
+        first_names = ["alice", "bob", "carol", "dave", "eve", "frank", "grace", "hank", "iris", "jack",
+                       "kate", "liam", "mia", "noah", "olivia", "peter", "quinn", "rosa", "sam", "tina"]
+        order_statuses_pool = (
+            [OrderStatus.CONFIRMED] * 40
+            + [OrderStatus.SHIPPED] * 25
+            + [OrderStatus.DELIVERED] * 20
+            + [OrderStatus.PENDING] * 8
+            + [OrderStatus.CANCELLED] * 5
+            + [OrderStatus.REFUNDED] * 2
+        )
+
+        for i in range(200):
+            product = random.choice(products)
+            channel = random.choice(channels)
+            qty = random.choices([1, 2, 3, 4, 5], weights=[50, 25, 12, 8, 5])[0]
+            # Small price variation per order (sales, promos, etc.)
+            unit_price = round(product.current_price * random.uniform(0.92, 1.05), 2)
+            total = round(unit_price * qty, 2)
+            fname = random.choice(first_names)
+            domain = random.choice(customer_domains)
+            order_date = random_past(30)
+
+            order = Order(
+                merchant_id=merchant.id,
+                channel_id=channel.id,
+                product_id=product.id,
+                external_order_id=f"{channel.name.value[:3].upper()}-{1000 + i}",
+                quantity=qty,
+                unit_price=unit_price,
+                total=total,
+                status=random.choice(order_statuses_pool),
+                currency="USD",
+                customer_email=f"{fname}{random.randint(1, 999)}@{domain}",
+                order_date=order_date,
+            )
+            db.add(order)
+        await db.flush()
+
         # --- Integrations ---
         integrations_data = [
             (IntegrationProvider.SHOPIFY, IntegrationStatus.ACTIVE, NOW - timedelta(minutes=15), {"store": "techgear-direct.myshopify.com", "scopes": ["read_products", "write_products", "read_orders"]}),
@@ -324,6 +363,7 @@ async def seed():
     print("  - 8 alerts")
     print("  - 3 integrations")
     print("  - 4 agent configs")
+    print("  - 200 orders across all channels")
     print("  - 40+ price history entries")
 
 

@@ -1,16 +1,15 @@
-"""Dashboard service - aggregates KPIs and overview data."""
+"""Dashboard service - aggregates KPIs and overview data from real orders."""
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.agent_action import ActionStatus, AgentAction
 from app.models.agent_config import AgentConfig
 from app.models.alert import Alert
 from app.models.channel import Channel, ChannelStatus
-from app.models.inventory import Inventory
-from app.models.price_history import PriceHistory
+from app.models.order import Order, OrderStatus
 from app.models.product import Product
 from app.schemas.analytics import DashboardOverview, KPIResponse
 
@@ -22,28 +21,26 @@ async def get_kpis(db: AsyncSession, merchant_id: int) -> KPIResponse:
     )
     total_products = products_result.scalar() or 0
 
-    # Estimate revenue from price history (sum of new_price entries in last 30 days)
+    # Revenue from real orders (last 30 days, excluding cancelled/refunded)
     thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
     revenue_result = await db.execute(
-        select(func.sum(PriceHistory.new_price)).where(
+        select(func.sum(Order.total)).where(
             and_(
-                PriceHistory.product_id.in_(
-                    select(Product.id).where(Product.merchant_id == merchant_id)
-                ),
-                PriceHistory.created_at >= thirty_days_ago,
+                Order.merchant_id == merchant_id,
+                Order.status.notin_([OrderStatus.CANCELLED, OrderStatus.REFUNDED]),
+                Order.order_date >= thirty_days_ago,
             )
         )
     )
     total_revenue = revenue_result.scalar() or 0.0
 
-    # Count price history entries as proxy for orders
+    # Real order count
     orders_result = await db.execute(
-        select(func.count(PriceHistory.id)).where(
+        select(func.count(Order.id)).where(
             and_(
-                PriceHistory.product_id.in_(
-                    select(Product.id).where(Product.merchant_id == merchant_id)
-                ),
-                PriceHistory.created_at >= thirty_days_ago,
+                Order.merchant_id == merchant_id,
+                Order.status.notin_([OrderStatus.CANCELLED, OrderStatus.REFUNDED]),
+                Order.order_date >= thirty_days_ago,
             )
         )
     )
@@ -143,20 +140,19 @@ async def get_dashboard_overview(db: AsyncSession, merchant_id: int) -> Dashboar
         for a in alerts_result.scalars().all()
     ]
 
-    # Revenue trend (last 7 days, simulated from price history)
+    # Revenue trend (last 7 days from real orders)
     revenue_trend = []
     for i in range(6, -1, -1):
         day = datetime.now(timezone.utc) - timedelta(days=i)
         day_start = day.replace(hour=0, minute=0, second=0, microsecond=0)
         day_end = day_start + timedelta(days=1)
         result = await db.execute(
-            select(func.sum(PriceHistory.new_price)).where(
+            select(func.sum(Order.total)).where(
                 and_(
-                    PriceHistory.product_id.in_(
-                        select(Product.id).where(Product.merchant_id == merchant_id)
-                    ),
-                    PriceHistory.created_at >= day_start,
-                    PriceHistory.created_at < day_end,
+                    Order.merchant_id == merchant_id,
+                    Order.status.notin_([OrderStatus.CANCELLED, OrderStatus.REFUNDED]),
+                    Order.order_date >= day_start,
+                    Order.order_date < day_end,
                 )
             )
         )

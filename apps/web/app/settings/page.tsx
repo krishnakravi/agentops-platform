@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -31,44 +30,44 @@ import {
   Shield,
   Bell,
   Key,
+  Loader2,
+  Save,
 } from "lucide-react";
-import type { Integration, APIKey } from "@/lib/types";
+import type { APIKey } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
+import { useApi, useMutation } from "@/lib/hooks";
+import { settingsApi } from "@/lib/api";
 
-const integrations: Integration[] = [
-  {
-    id: "1",
-    name: "Shopify",
-    type: "shopify",
-    status: "connected",
-    lastSync: new Date(Date.now() - 300000),
-    icon: "shopify",
-  },
-  {
-    id: "2",
-    name: "Amazon Seller Central",
-    type: "amazon",
-    status: "connected",
-    lastSync: new Date(Date.now() - 600000),
-    icon: "amazon",
-  },
-  {
-    id: "3",
-    name: "eBay",
-    type: "ebay",
-    status: "connected",
-    lastSync: new Date(Date.now() - 1200000),
-    icon: "ebay",
-  },
-  {
-    id: "4",
-    name: "Stripe",
-    type: "stripe",
-    status: "connected",
-    lastSync: new Date(Date.now() - 1800000),
-    icon: "stripe",
-  },
-];
+// --- Types matching backend response shapes ---
+
+interface IntegrationItem {
+  id: number;
+  provider: string;
+  status: string;
+  last_sync: string | null;
+  config_json: string | null;
+}
+
+interface AutonomyAgent {
+  agent_type: string;
+  enabled: boolean;
+  autonomy_level: string;
+  max_price_change_pct: number;
+  max_daily_actions: number;
+}
+
+interface AutonomyResponse {
+  agents: AutonomyAgent[];
+}
+
+// --- Display name and icon maps ---
+
+const providerDisplayNames: Record<string, string> = {
+  shopify: "Shopify",
+  amazon: "Amazon Seller Central",
+  ebay: "eBay",
+  stripe: "Stripe",
+};
 
 const integrationIcons: Record<string, React.ReactNode> = {
   shopify: <ShoppingBag className="h-5 w-5" />,
@@ -77,49 +76,51 @@ const integrationIcons: Record<string, React.ReactNode> = {
   stripe: <CreditCard className="h-5 w-5" />,
 };
 
-interface AgentAutonomy {
-  id: string;
-  name: string;
-  level: number; // 0 = low, 1 = medium, 2 = high
-  description: string;
-  maxPriceChange: number;
-  autoApprove: boolean;
+const agentTypeDisplayNames: Record<string, string> = {
+  pricing: "Pricing Agent",
+  inventory: "Inventory Agent",
+  analytics: "Analytics Agent",
+  safety: "Safety Reviewer",
+};
+
+const agentTypeDescriptions: Record<string, string> = {
+  pricing: "Controls how much the Pricing Agent can change prices without approval",
+  inventory: "Controls reorder triggers and channel allocation decisions",
+  analytics: "Controls report generation and recommendation frequency",
+  safety: "Controls safety guardrail strictness and override permissions",
+};
+
+const autonomyLabels = ["Low", "Medium", "High"];
+
+function autonomyLevelToNumeric(level: string): number {
+  if (level === "high") return 2;
+  if (level === "medium") return 1;
+  return 0;
 }
 
-const initialAutonomySettings: AgentAutonomy[] = [
-  {
-    id: "pricing",
-    name: "Pricing Agent",
-    level: 2,
-    description: "Controls how much the Pricing Agent can change prices without approval",
-    maxPriceChange: 15,
-    autoApprove: true,
-  },
-  {
-    id: "inventory",
-    name: "Inventory Agent",
-    level: 1,
-    description: "Controls reorder triggers and channel allocation decisions",
-    maxPriceChange: 0,
-    autoApprove: false,
-  },
-  {
-    id: "analytics",
-    name: "Analytics Agent",
-    level: 1,
-    description: "Controls report generation and recommendation frequency",
-    maxPriceChange: 0,
-    autoApprove: true,
-  },
-  {
-    id: "safety",
-    name: "Safety Reviewer",
-    level: 0,
-    description: "Controls safety guardrail strictness and override permissions",
-    maxPriceChange: 0,
-    autoApprove: false,
-  },
+function numericToAutonomyLevel(value: number): string {
+  if (value === 2) return "high";
+  if (value === 1) return "medium";
+  return "low";
+}
+
+// --- Fallback data for graceful degradation ---
+
+const fallbackIntegrations: IntegrationItem[] = [
+  { id: 1, provider: "shopify", status: "connected", last_sync: new Date(Date.now() - 300000).toISOString(), config_json: null },
+  { id: 2, provider: "amazon", status: "connected", last_sync: new Date(Date.now() - 600000).toISOString(), config_json: null },
+  { id: 3, provider: "ebay", status: "connected", last_sync: new Date(Date.now() - 1200000).toISOString(), config_json: null },
+  { id: 4, provider: "stripe", status: "connected", last_sync: new Date(Date.now() - 1800000).toISOString(), config_json: null },
 ];
+
+const fallbackAutonomy: AutonomyAgent[] = [
+  { agent_type: "pricing", enabled: true, autonomy_level: "high", max_price_change_pct: 15, max_daily_actions: 50 },
+  { agent_type: "inventory", enabled: true, autonomy_level: "medium", max_price_change_pct: 0, max_daily_actions: 50 },
+  { agent_type: "analytics", enabled: true, autonomy_level: "medium", max_price_change_pct: 0, max_daily_actions: 50 },
+  { agent_type: "safety", enabled: true, autonomy_level: "low", max_price_change_pct: 0, max_daily_actions: 50 },
+];
+
+// --- Notifications (local state only, no backend) ---
 
 interface NotifPref {
   id: string;
@@ -167,6 +168,8 @@ const initialNotifications: NotifPref[] = [
   },
 ];
 
+// --- API Keys (local state only, no backend) ---
+
 const initialApiKeys: APIKey[] = [
   {
     id: "1",
@@ -194,34 +197,134 @@ const initialApiKeys: APIKey[] = [
   },
 ];
 
-const autonomyLabels = ["Low", "Medium", "High"];
+// --- Badge variant helper ---
+
+function integrationBadgeVariant(status: string): "active" | "error" | "paused" {
+  if (status === "connected") return "active";
+  if (status === "error") return "error";
+  return "paused";
+}
+
+function autonomyBadgeVariant(level: number): "secondary" | "idle" | "active" {
+  if (level === 0) return "secondary";
+  if (level === 1) return "idle";
+  return "active";
+}
+
+// --- Component ---
 
 export default function SettingsPage() {
   const [tab, setTab] = useState("integrations");
-  const [autonomySettings, setAutonomySettings] = useState(initialAutonomySettings);
+
+  // API-backed state: Integrations
+  const {
+    data: integrationsData,
+    loading: integrationsLoading,
+  } = useApi<IntegrationItem[]>("/api/settings/integrations", fallbackIntegrations);
+
+  // API-backed state: Autonomy
+  const {
+    data: autonomyData,
+    loading: autonomyLoading,
+  } = useApi<AutonomyResponse>("/api/settings/autonomy", { agents: fallbackAutonomy });
+
+  // Local override state for autonomy edits (initialized from API data)
+  const [autonomyOverrides, setAutonomyOverrides] = useState<
+    Record<string, { level: number; autoApprove: boolean }>
+  >({});
+
+  const [autonomySaved, setAutonomySaved] = useState(false);
+
+  // Mutation for saving autonomy changes
+  const { mutate: saveAutonomy, loading: savingAutonomy } = useMutation(
+    useCallback(
+      async (agentType: string, autonomyLevel: string, maxPriceChangePct: number, maxDailyActions: number) => {
+        return settingsApi.updateAutonomy({
+          agent_type: agentType,
+          autonomy_level: autonomyLevel,
+          max_price_change_pct: maxPriceChangePct,
+          max_daily_actions: maxDailyActions,
+        });
+      },
+      []
+    )
+  );
+
+  // Local state: Notifications (no backend)
   const [notifications, setNotifications] = useState(initialNotifications);
-  const [apiKeys, setApiKeys] = useState(initialApiKeys);
+
+  // Local state: API Keys (no backend)
+  const [apiKeys] = useState(initialApiKeys);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
 
-  const updateAutonomy = (id: string, level: number) => {
-    setAutonomySettings((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, level } : a))
-    );
-  };
+  // Derive the integrations list from API data
+  const integrations = integrationsData ?? fallbackIntegrations;
 
-  const toggleAutoApprove = (id: string) => {
-    setAutonomySettings((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, autoApprove: !a.autoApprove } : a))
-    );
-  };
+  // Derive the autonomy agents list, applying any local overrides
+  const autonomyAgents: AutonomyAgent[] = (autonomyData?.agents ?? fallbackAutonomy);
 
-  const toggleNotification = (id: string, field: "email" | "push") => {
+  function getAutonomyLevel(agent: AutonomyAgent): number {
+    const override = autonomyOverrides[agent.agent_type];
+    if (override) return override.level;
+    return autonomyLevelToNumeric(agent.autonomy_level);
+  }
+
+  function getAutoApprove(agent: AutonomyAgent): boolean {
+    const override = autonomyOverrides[agent.agent_type];
+    if (override) return override.autoApprove;
+    return agent.enabled;
+  }
+
+  const updateAutonomyLevel = useCallback((agentType: string, level: number, currentAgent: AutonomyAgent) => {
+    setAutonomySaved(false);
+    setAutonomyOverrides((prev) => ({
+      ...prev,
+      [agentType]: {
+        level,
+        autoApprove: prev[agentType]?.autoApprove ?? currentAgent.enabled,
+      },
+    }));
+  }, []);
+
+  const toggleAutoApprove = useCallback((agentType: string, currentAgent: AutonomyAgent) => {
+    setAutonomySaved(false);
+    setAutonomyOverrides((prev) => {
+      const current = prev[agentType];
+      return {
+        ...prev,
+        [agentType]: {
+          level: current?.level ?? autonomyLevelToNumeric(currentAgent.autonomy_level),
+          autoApprove: !(current?.autoApprove ?? currentAgent.enabled),
+        },
+      };
+    });
+  }, []);
+
+  const handleSaveAutonomy = useCallback(async () => {
+    const agents = autonomyData?.agents ?? fallbackAutonomy;
+    for (const agent of agents) {
+      const override = autonomyOverrides[agent.agent_type];
+      if (!override) continue;
+
+      const autonomyLevel = numericToAutonomyLevel(override.level);
+      await saveAutonomy(
+        agent.agent_type,
+        autonomyLevel,
+        agent.max_price_change_pct,
+        agent.max_daily_actions
+      );
+    }
+    setAutonomySaved(true);
+    setTimeout(() => setAutonomySaved(false), 3000);
+  }, [autonomyData, autonomyOverrides, saveAutonomy]);
+
+  const toggleNotification = useCallback((id: string, field: "email" | "push") => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, [field]: !n[field] } : n))
     );
-  };
+  }, []);
 
-  const toggleKeyVisibility = (id: string) => {
+  const toggleKeyVisibility = useCallback((id: string) => {
     setVisibleKeys((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -231,11 +334,13 @@ export default function SettingsPage() {
       }
       return next;
     });
-  };
+  }, []);
 
-  const maskKey = (key: string) => {
+  function maskKey(key: string): string {
     return key.substring(0, 12) + "..." + key.substring(key.length - 4);
-  };
+  }
+
+  const hasAutonomyChanges = Object.keys(autonomyOverrides).length > 0;
 
   return (
     <div className="space-y-6">
@@ -266,128 +371,154 @@ export default function SettingsPage() {
           </TabsTrigger>
         </TabsList>
 
+        {/* ==================== Integrations Tab ==================== */}
         <TabsContent value="integrations">
-          <div className="space-y-4">
-            {integrations.map((integration) => (
-              <Card key={integration.id}>
-                <CardContent className="p-5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                        {integrationIcons[integration.type]}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-semibold text-foreground">
-                          {integration.name}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge
-                            variant={
-                              integration.status === "connected"
-                                ? "active"
-                                : integration.status === "error"
-                                ? "error"
-                                : "paused"
-                            }
-                          >
-                            {integration.status}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            Last synced {timeAgo(integration.lastSync)}
-                          </span>
+          {integrationsLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-sm text-muted-foreground">Loading integrations...</span>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {integrations.map((integration) => (
+                <Card key={integration.id}>
+                  <CardContent className="p-5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                          {integrationIcons[integration.provider] ?? <Link2 className="h-5 w-5" />}
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-foreground">
+                            {providerDisplayNames[integration.provider] ?? integration.provider}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant={integrationBadgeVariant(integration.status)}>
+                              {integration.status}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {integration.last_sync
+                                ? `Last synced ${timeAgo(new Date(integration.last_sync))}`
+                                : "Never synced"}
+                            </span>
+                          </div>
                         </div>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm">
+                          <RefreshCw className="h-4 w-4 mr-1" />
+                          Sync Now
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          Configure
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="sm">
-                        <RefreshCw className="h-4 w-4 mr-1" />
-                        Sync Now
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        Configure
-                      </Button>
+                  </CardContent>
+                </Card>
+              ))}
+              <Button variant="outline" className="w-full border-dashed">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Integration
+              </Button>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ==================== Autonomy Tab ==================== */}
+        <TabsContent value="autonomy">
+          {autonomyLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-sm text-muted-foreground">Loading autonomy settings...</span>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <Shield className="h-4 w-4 text-primary" />
+                        Agent Autonomy Controls
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Control how much freedom each agent has to make decisions without your approval.
+                      </p>
                     </div>
+                    <Button
+                      size="sm"
+                      disabled={!hasAutonomyChanges || savingAutonomy}
+                      onClick={handleSaveAutonomy}
+                    >
+                      {savingAutonomy ? (
+                        <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-1" />
+                      )}
+                      {autonomySaved ? "Saved" : "Save Changes"}
+                    </Button>
                   </div>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {autonomyAgents.map((agent) => {
+                    const level = getAutonomyLevel(agent);
+                    const autoApprove = getAutoApprove(agent);
+                    const displayName = agentTypeDisplayNames[agent.agent_type] ?? agent.agent_type;
+                    const description = agentTypeDescriptions[agent.agent_type] ?? "";
+
+                    return (
+                      <div
+                        key={agent.agent_type}
+                        className="rounded-lg border border-border p-4"
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <div>
+                            <h3 className="text-sm font-semibold text-foreground">
+                              {displayName}
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {description}
+                            </p>
+                          </div>
+                          <Badge variant={autonomyBadgeVariant(level)}>
+                            {autonomyLabels[level]}
+                          </Badge>
+                        </div>
+
+                        <Slider
+                          value={level}
+                          onChange={(value) => updateAutonomyLevel(agent.agent_type, value, agent)}
+                          min={0}
+                          max={2}
+                          step={1}
+                          labels={autonomyLabels}
+                        />
+
+                        <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
+                          <div>
+                            <p className="text-xs font-medium text-foreground">
+                              Auto-approve decisions
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              Allow agent to execute without manual review
+                            </p>
+                          </div>
+                          <Switch
+                            checked={autoApprove}
+                            onCheckedChange={() => toggleAutoApprove(agent.agent_type, agent)}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </CardContent>
               </Card>
-            ))}
-            <Button variant="outline" className="w-full border-dashed">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Integration
-            </Button>
-          </div>
+            </div>
+          )}
         </TabsContent>
 
-        <TabsContent value="autonomy">
-          <div className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-primary" />
-                  Agent Autonomy Controls
-                </CardTitle>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Control how much freedom each agent has to make decisions without your approval.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {autonomySettings.map((agent) => (
-                  <div
-                    key={agent.id}
-                    className="rounded-lg border border-border p-4"
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <h3 className="text-sm font-semibold text-foreground">
-                          {agent.name}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {agent.description}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={
-                          agent.level === 0
-                            ? "secondary"
-                            : agent.level === 1
-                            ? "idle"
-                            : "active"
-                        }
-                      >
-                        {autonomyLabels[agent.level]}
-                      </Badge>
-                    </div>
-
-                    <Slider
-                      value={agent.level}
-                      onChange={(value) => updateAutonomy(agent.id, value)}
-                      min={0}
-                      max={2}
-                      step={1}
-                      labels={autonomyLabels}
-                    />
-
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
-                      <div>
-                        <p className="text-xs font-medium text-foreground">
-                          Auto-approve decisions
-                        </p>
-                        <p className="text-[10px] text-muted-foreground">
-                          Allow agent to execute without manual review
-                        </p>
-                      </div>
-                      <Switch
-                        checked={agent.autoApprove}
-                        onCheckedChange={() => toggleAutoApprove(agent.id)}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
+        {/* ==================== Notifications Tab (local state only) ==================== */}
         <TabsContent value="notifications">
           <Card>
             <CardHeader>
@@ -444,6 +575,7 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
+        {/* ==================== API Keys Tab (local state only) ==================== */}
         <TabsContent value="api-keys">
           <Card>
             <CardHeader>

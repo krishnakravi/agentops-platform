@@ -3,7 +3,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
 
 from app.models.channel import Channel
 from app.models.inventory import Inventory

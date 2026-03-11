@@ -2,7 +2,6 @@
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import and_, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import CurrentUser, DBSession
 from app.models.agent_config import AgentConfig, AutonomyLevel

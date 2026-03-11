@@ -3,7 +3,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -43,3 +43,4 @@ class Channel(Base):
     merchant = relationship("Merchant", back_populates="channels")
     price_history = relationship("PriceHistory", back_populates="channel")
     inventory_items = relationship("Inventory", back_populates="channel")
+    orders = relationship("Order", back_populates="channel")

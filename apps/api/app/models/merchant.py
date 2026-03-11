@@ -35,6 +35,7 @@ class Merchant(TimestampMixin, Base):
         "AgentAction", back_populates="merchant", cascade="all, delete-orphan"
     )
     alerts = relationship("Alert", back_populates="merchant", cascade="all, delete-orphan")
+    orders = relationship("Order", back_populates="merchant", cascade="all, delete-orphan")
     integrations = relationship(
         "Integration", back_populates="merchant", cascade="all, delete-orphan"
     )

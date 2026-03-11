@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useState, useCallback } from "react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -15,176 +15,71 @@ import {
   Clock,
   Zap,
   Settings,
+  Play,
+  AlertCircle,
 } from "lucide-react";
-import type { Agent, AgentActivity } from "@/lib/types";
+import { useApi } from "@/lib/hooks";
+import { agentsApi } from "@/lib/api";
 import { timeAgo } from "@/lib/utils";
 
-const agents: Agent[] = [
-  {
-    id: "pricing-agent",
+// --- Types matching backend schemas ---
+
+interface AgentSummary {
+  agent_type: string;
+  enabled: boolean;
+  autonomy_level: string;
+  actions_today: number;
+  actions_pending: number;
+  last_action_at: string | null;
+}
+
+interface AgentAction {
+  id: number;
+  merchant_id: number;
+  agent_type: string;
+  action_type: string;
+  description: string;
+  risk_level: string;
+  status: string;
+  metadata_json: string | null;
+  created_at: string;
+}
+
+interface PaginatedActions {
+  items: AgentAction[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+// --- Static display config ---
+
+const agentMeta: Record<string, { name: string; model: string; description: string }> = {
+  pricing: {
     name: "Pricing Agent",
-    type: "pricing",
-    status: "active",
     model: "Claude Sonnet 4",
-    lastAction: "Adjusted Wireless Earbuds Pro price from $79.99 to $74.99",
-    lastActionTime: new Date(Date.now() - 30000),
-    actionsToday: 47,
-    actionsThisWeek: 312,
-    enabled: true,
-    autonomyLevel: "high",
     description:
       "Monitors competitor prices in real-time and optimizes product pricing across Shopify, Amazon, and eBay to maximize revenue while maintaining healthy margins.",
   },
-  {
-    id: "inventory-agent",
+  inventory: {
     name: "Inventory Agent",
-    type: "inventory",
-    status: "active",
     model: "Claude Sonnet 4",
-    lastAction: "Triggered reorder for Smart Watch Ultra",
-    lastActionTime: new Date(Date.now() - 120000),
-    actionsToday: 23,
-    actionsThisWeek: 156,
-    enabled: true,
-    autonomyLevel: "medium",
     description:
       "Manages multi-channel inventory allocation, predicts demand, and automatically triggers reorders when stock levels reach thresholds.",
   },
-  {
-    id: "analytics-agent",
+  analytics: {
     name: "Analytics Agent",
-    type: "analytics",
-    status: "idle",
     model: "Claude Haiku 4.5",
-    lastAction: "Generated weekly performance report",
-    lastActionTime: new Date(Date.now() - 1200000),
-    actionsToday: 8,
-    actionsThisWeek: 52,
-    enabled: true,
-    autonomyLevel: "medium",
     description:
       "Analyzes sales trends across all channels, detects anomalies, identifies opportunities, and generates actionable insights for the merchant.",
   },
-  {
-    id: "safety-agent",
+  safety: {
     name: "Safety Reviewer",
-    type: "safety",
-    status: "active",
     model: "Claude Opus 4",
-    lastAction: "Approved batch of 5 price changes",
-    lastActionTime: new Date(Date.now() - 480000),
-    actionsToday: 15,
-    actionsThisWeek: 98,
-    enabled: true,
-    autonomyLevel: "low",
     description:
       "Reviews and validates decisions made by other agents against safety guardrails, margin thresholds, and merchant-defined rules before execution.",
   },
-];
-
-const recentDecisions: Record<string, AgentActivity[]> = {
-  "pricing-agent": [
-    {
-      id: "pd1",
-      agentId: "pricing-agent",
-      agentName: "Pricing Agent",
-      agentType: "pricing",
-      action: "Price Decrease",
-      detail: "Wireless Earbuds Pro: $79.99 -> $74.99. Competitor dropped to $72.99 on Amazon. New price maintains 18% margin.",
-      timestamp: new Date(Date.now() - 30000),
-      impact: "+$2,340 projected weekly revenue",
-    },
-    {
-      id: "pd2",
-      agentId: "pricing-agent",
-      agentName: "Pricing Agent",
-      agentType: "pricing",
-      action: "Price Increase",
-      detail: "Laptop Stand: $49.99 -> $54.99. Demand increased 28% this week with no competitor pressure.",
-      timestamp: new Date(Date.now() - 3600000),
-      impact: "+$890 projected weekly margin",
-    },
-    {
-      id: "pd3",
-      agentId: "pricing-agent",
-      agentName: "Pricing Agent",
-      agentType: "pricing",
-      action: "Dynamic Discount",
-      detail: "Mechanical Keyboard: Applied 10% weekend discount on Shopify only to match Amazon pricing event.",
-      timestamp: new Date(Date.now() - 7200000),
-      impact: "+15 projected weekend units",
-    },
-  ],
-  "inventory-agent": [
-    {
-      id: "id1",
-      agentId: "inventory-agent",
-      agentName: "Inventory Agent",
-      agentType: "inventory",
-      action: "Reorder Trigger",
-      detail: "Smart Watch Ultra: Triggered PO for 200 units. Current stock 23 units, 14-day lead time, projected to sell 45 units in that period.",
-      timestamp: new Date(Date.now() - 120000),
-    },
-    {
-      id: "id2",
-      agentId: "inventory-agent",
-      agentName: "Inventory Agent",
-      agentType: "inventory",
-      action: "Channel Reallocation",
-      detail: "Laptop Stand: Moved 50 units from eBay (slow) to Amazon (high demand). Expected sell-through improvement of 3 days.",
-      timestamp: new Date(Date.now() - 900000),
-    },
-    {
-      id: "id3",
-      agentId: "inventory-agent",
-      agentName: "Inventory Agent",
-      agentType: "inventory",
-      action: "Overstock Alert",
-      detail: "USB-C Hub: Flagged 340 excess units on Shopify. Recommended bundle deal or channel redistribution.",
-      timestamp: new Date(Date.now() - 5400000),
-    },
-  ],
-  "analytics-agent": [
-    {
-      id: "ad1",
-      agentId: "analytics-agent",
-      agentName: "Analytics Agent",
-      agentType: "analytics",
-      action: "Trend Detection",
-      detail: "USB-C Hub eBay demand up 34% week-over-week. Likely driven by seasonal laptop purchases. Recommended ad spend increase.",
-      timestamp: new Date(Date.now() - 300000),
-      impact: "High confidence signal",
-    },
-    {
-      id: "ad2",
-      agentId: "analytics-agent",
-      agentName: "Analytics Agent",
-      agentType: "analytics",
-      action: "Anomaly Alert",
-      detail: "Shopify conversion rate dropped 12% in last 6 hours. Possible checkout issue or competing promotion detected.",
-      timestamp: new Date(Date.now() - 1800000),
-    },
-  ],
-  "safety-agent": [
-    {
-      id: "sd1",
-      agentId: "safety-agent",
-      agentName: "Safety Reviewer",
-      agentType: "safety",
-      action: "Batch Approved",
-      detail: "Approved 5 Pricing Agent changes. All within 15% max adjustment and 12% minimum margin guardrails.",
-      timestamp: new Date(Date.now() - 480000),
-    },
-    {
-      id: "sd2",
-      agentId: "safety-agent",
-      agentName: "Safety Reviewer",
-      agentType: "safety",
-      action: "Change Blocked",
-      detail: "Blocked Pricing Agent request to reduce Mechanical Keyboard by 18%. Exceeded max single-adjustment threshold of 15%.",
-      timestamp: new Date(Date.now() - 7200000),
-    },
-  ],
 };
 
 const agentIcons: Record<string, React.ReactNode> = {
@@ -201,21 +96,108 @@ const agentAccentColors: Record<string, string> = {
   safety: "text-amber-400 bg-amber-400/10",
 };
 
+const riskColors: Record<string, string> = {
+  low: "bg-emerald-500/10 text-emerald-400",
+  medium: "bg-amber-500/10 text-amber-400",
+  high: "bg-red-500/10 text-red-400",
+};
+
+const statusColors: Record<string, string> = {
+  proposed: "bg-blue-500/10 text-blue-400",
+  approved: "bg-emerald-500/10 text-emerald-400",
+  executed: "bg-emerald-500/10 text-emerald-400",
+  rejected: "bg-red-500/10 text-red-400",
+};
+
+// Fallback data when API is unavailable
+const fallbackAgents: AgentSummary[] = [
+  { agent_type: "pricing", enabled: true, autonomy_level: "high", actions_today: 0, actions_pending: 0, last_action_at: null },
+  { agent_type: "inventory", enabled: true, autonomy_level: "medium", actions_today: 0, actions_pending: 0, last_action_at: null },
+  { agent_type: "analytics", enabled: true, autonomy_level: "medium", actions_today: 0, actions_pending: 0, last_action_at: null },
+  { agent_type: "safety", enabled: true, autonomy_level: "low", actions_today: 0, actions_pending: 0, last_action_at: null },
+];
+
 export default function AgentsPage() {
-  const [agentStates, setAgentStates] = useState(
-    agents.map((a) => ({ ...a }))
-  );
+  const { data: agents, refetch } = useApi<AgentSummary[]>("/api/agents", fallbackAgents);
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
+  const [actions, setActions] = useState<Record<string, AgentAction[]>>({});
+  const [loadingActions, setLoadingActions] = useState<Record<string, boolean>>({});
+  const [toggling, setToggling] = useState<string | null>(null);
+  const [runningAgent, setRunningAgent] = useState<string | null>(null);
 
-  const toggleAgent = (id: string) => {
-    setAgentStates((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled, status: !a.enabled ? "active" : "paused" } : a))
-    );
-  };
+  const agentList = agents || fallbackAgents;
 
-  const toggleExpanded = (id: string) => {
-    setExpandedAgent((prev) => (prev === id ? null : id));
-  };
+  const handleToggle = useCallback(async (agentType: string, currentEnabled: boolean) => {
+    setToggling(agentType);
+    try {
+      await agentsApi.toggle(agentType, !currentEnabled);
+      refetch();
+    } catch {
+      // Silently fail — UI will show stale state
+    } finally {
+      setToggling(null);
+    }
+  }, [refetch]);
+
+  const handleRunAgent = useCallback(async (taskType: string) => {
+    setRunningAgent(taskType);
+    try {
+      await agentsApi.run(taskType);
+      refetch();
+    } catch {
+      // Silently fail
+    } finally {
+      setRunningAgent(null);
+    }
+  }, [refetch]);
+
+  const toggleExpanded = useCallback(async (agentType: string) => {
+    if (expandedAgent === agentType) {
+      setExpandedAgent(null);
+      return;
+    }
+    setExpandedAgent(agentType);
+
+    // Load actions for this agent if not already loaded
+    if (!actions[agentType]) {
+      setLoadingActions((prev) => ({ ...prev, [agentType]: true }));
+      try {
+        const result = await agentsApi.actions(agentType, 1, 10) as PaginatedActions;
+        setActions((prev) => ({ ...prev, [agentType]: result.items }));
+      } catch {
+        setActions((prev) => ({ ...prev, [agentType]: [] }));
+      } finally {
+        setLoadingActions((prev) => ({ ...prev, [agentType]: false }));
+      }
+    }
+  }, [expandedAgent, actions]);
+
+  const handleApprove = useCallback(async (agentType: string, actionId: number) => {
+    try {
+      await agentsApi.approve(agentType, actionId);
+      // Refresh actions for this agent
+      const result = await agentsApi.actions(agentType, 1, 10) as PaginatedActions;
+      setActions((prev) => ({ ...prev, [agentType]: result.items }));
+      refetch();
+    } catch {
+      // Silently fail
+    }
+  }, [refetch]);
+
+  const handleReject = useCallback(async (agentType: string, actionId: number) => {
+    try {
+      await agentsApi.reject(agentType, actionId);
+      const result = await agentsApi.actions(agentType, 1, 10) as PaginatedActions;
+      setActions((prev) => ({ ...prev, [agentType]: result.items }));
+      refetch();
+    } catch {
+      // Silently fail
+    }
+  }, [refetch]);
+
+  const activeCount = agentList.filter((a) => a.enabled).length;
+  const pausedCount = agentList.filter((a) => !a.enabled).length;
+  const pendingTotal = agentList.reduce((sum, a) => sum + a.actions_pending, 0);
 
   return (
     <div className="space-y-6">
@@ -229,148 +211,216 @@ export default function AgentsPage() {
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span>{agentStates.filter((a) => a.status === "active").length} Active</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-amber-400" />
-            <span>{agentStates.filter((a) => a.status === "idle").length} Idle</span>
+            <span>{activeCount} Active</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-slate-400" />
-            <span>{agentStates.filter((a) => a.status === "paused").length} Paused</span>
+            <span>{pausedCount} Paused</span>
           </div>
+          {pendingTotal > 0 && (
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
+              <span>{pendingTotal} Pending Approval</span>
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Run Agent Controls */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-foreground">Run Agent Cycle:</span>
+            {["full_cycle", "pricing", "inventory", "analytics"].map((taskType) => (
+              <Button
+                key={taskType}
+                size="sm"
+                variant={taskType === "full_cycle" ? "default" : "outline"}
+                disabled={runningAgent !== null}
+                onClick={() => handleRunAgent(taskType)}
+              >
+                <Play className="h-3 w-3 mr-1" />
+                {runningAgent === taskType ? "Running..." : taskType.replace("_", " ")}
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="space-y-4">
-        {agentStates.map((agent) => (
-          <Card key={agent.id} className="overflow-hidden">
-            <CardContent className="p-0">
-              {/* Agent Header */}
-              <div className="p-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-                        agentAccentColors[agent.type]
-                      }`}
-                    >
-                      {agentIcons[agent.type]}
+        {agentList.map((agent) => {
+          const meta = agentMeta[agent.agent_type] || {
+            name: agent.agent_type,
+            model: "Unknown",
+            description: "",
+          };
+
+          return (
+            <Card key={agent.agent_type} className="overflow-hidden">
+              <CardContent className="p-0">
+                {/* Agent Header */}
+                <div className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div
+                        className={`flex h-12 w-12 items-center justify-center rounded-xl ${
+                          agentAccentColors[agent.agent_type] || "text-slate-400 bg-slate-400/10"
+                        }`}
+                      >
+                        {agentIcons[agent.agent_type] || <Settings className="h-5 w-5" />}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <h3 className="text-base font-semibold text-foreground">
+                            {meta.name}
+                          </h3>
+                          <Badge variant={agent.enabled ? "active" : "paused"}>
+                            {agent.enabled ? "active" : "paused"}
+                          </Badge>
+                          {agent.actions_pending > 0 && (
+                            <Badge variant="secondary" className="text-amber-400 bg-amber-400/10">
+                              {agent.actions_pending} pending
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-0.5">
+                          {meta.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <Switch
+                        checked={agent.enabled}
+                        disabled={toggling === agent.agent_type}
+                        onCheckedChange={() => handleToggle(agent.agent_type, agent.enabled)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Stats Row */}
+                  <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-border/50">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Model</p>
+                      <p className="text-sm font-medium text-foreground mt-0.5">
+                        {meta.model}
+                      </p>
                     </div>
                     <div>
-                      <div className="flex items-center gap-3">
-                        <h3 className="text-base font-semibold text-foreground">
-                          {agent.name}
-                        </h3>
-                        <Badge
-                          variant={
-                            agent.enabled
-                              ? (agent.status as "active" | "idle" | "paused" | "error")
-                              : "paused"
-                          }
-                        >
-                          {agent.enabled ? agent.status : "paused"}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        {agent.description}
+                      <p className="text-xs text-muted-foreground">Last Action</p>
+                      <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-muted-foreground" />
+                        {agent.last_action_at
+                          ? timeAgo(new Date(agent.last_action_at))
+                          : "No actions yet"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Actions Today</p>
+                      <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1">
+                        <Zap className="h-3 w-3 text-primary" />
+                        {agent.actions_today}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Autonomy</p>
+                      <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1 capitalize">
+                        <Settings className="h-3 w-3 text-muted-foreground" />
+                        {agent.autonomy_level}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <Switch
-                      checked={agent.enabled}
-                      onCheckedChange={() => toggleAgent(agent.id)}
-                    />
-                  </div>
+
+                  {/* Expand button */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full mt-3 text-xs text-muted-foreground"
+                    onClick={() => toggleExpanded(agent.agent_type)}
+                  >
+                    {expandedAgent === agent.agent_type ? (
+                      <>
+                        Hide Action Log <ChevronUp className="h-3 w-3 ml-1" />
+                      </>
+                    ) : (
+                      <>
+                        View Action Log <ChevronDown className="h-3 w-3 ml-1" />
+                      </>
+                    )}
+                  </Button>
                 </div>
 
-                {/* Stats Row */}
-                <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-border/50">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Model</p>
-                    <p className="text-sm font-medium text-foreground mt-0.5">
-                      {agent.model}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Last Action</p>
-                    <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-muted-foreground" />
-                      {timeAgo(agent.lastActionTime)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Actions Today</p>
-                    <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1">
-                      <Zap className="h-3 w-3 text-primary" />
-                      {agent.actionsToday}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Autonomy</p>
-                    <p className="text-sm font-medium text-foreground mt-0.5 flex items-center gap-1 capitalize">
-                      <Settings className="h-3 w-3 text-muted-foreground" />
-                      {agent.autonomyLevel}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Expand button */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full mt-3 text-xs text-muted-foreground"
-                  onClick={() => toggleExpanded(agent.id)}
-                >
-                  {expandedAgent === agent.id ? (
-                    <>
-                      Hide Decision Log <ChevronUp className="h-3 w-3 ml-1" />
-                    </>
-                  ) : (
-                    <>
-                      View Decision Log <ChevronDown className="h-3 w-3 ml-1" />
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              {/* Expanded Decision Log */}
-              {expandedAgent === agent.id && (
-                <div className="border-t border-border bg-muted/20 p-5">
-                  <h4 className="text-sm font-semibold text-foreground mb-3">
-                    Recent Decisions
-                  </h4>
-                  <div className="space-y-3">
-                    {(recentDecisions[agent.id] || []).map((decision) => (
-                      <div
-                        key={decision.id}
-                        className="rounded-lg border border-border/50 bg-card p-3"
-                      >
-                        <div className="flex items-center justify-between">
-                          <Badge variant="secondary" className="text-[10px]">
-                            {decision.action}
-                          </Badge>
-                          <span className="text-[10px] text-muted-foreground">
-                            {timeAgo(decision.timestamp)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                          {decision.detail}
-                        </p>
-                        {decision.impact && (
-                          <p className="text-[10px] text-emerald-400 mt-1.5 font-medium">
-                            {decision.impact}
-                          </p>
-                        )}
+                {/* Expanded Action Log */}
+                {expandedAgent === agent.agent_type && (
+                  <div className="border-t border-border bg-muted/20 p-5">
+                    <h4 className="text-sm font-semibold text-foreground mb-3">
+                      Recent Actions
+                    </h4>
+                    {loadingActions[agent.agent_type] ? (
+                      <p className="text-xs text-muted-foreground">Loading actions...</p>
+                    ) : (actions[agent.agent_type] || []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No actions recorded yet.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {(actions[agent.agent_type] || []).map((action) => (
+                          <div
+                            key={action.id}
+                            className="rounded-lg border border-border/50 bg-card p-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="text-[10px]">
+                                  {action.action_type}
+                                </Badge>
+                                <Badge
+                                  variant="secondary"
+                                  className={`text-[10px] ${riskColors[action.risk_level] || ""}`}
+                                >
+                                  {action.risk_level}
+                                </Badge>
+                                <Badge
+                                  variant="secondary"
+                                  className={`text-[10px] ${statusColors[action.status] || ""}`}
+                                >
+                                  {action.status}
+                                </Badge>
+                              </div>
+                              <span className="text-[10px] text-muted-foreground">
+                                {timeAgo(new Date(action.created_at))}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                              {action.description}
+                            </p>
+                            {action.status === "proposed" && (
+                              <div className="flex gap-2 mt-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 text-[10px] text-emerald-400 border-emerald-400/30"
+                                  onClick={() => handleApprove(agent.agent_type, action.id)}
+                                >
+                                  Approve
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 text-[10px] text-red-400 border-red-400/30"
+                                  onClick={() => handleReject(agent.agent_type, action.id)}
+                                >
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );

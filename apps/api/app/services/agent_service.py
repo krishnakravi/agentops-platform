@@ -1,7 +1,9 @@
-"""Agent management service - action logging, config management."""
+"""Agent management service - action logging, config management, cycle execution."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from typing import Any
 
+import structlog
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +14,11 @@ from app.schemas.agent import (
     AgentActionResponse,
     AgentConfigResponse,
     AgentConfigUpdateRequest,
+    AgentRunResponse,
     AgentSummary,
 )
+
+logger = structlog.get_logger()
 
 
 def _validate_agent_type(agent_type: str) -> AgentType:
@@ -206,6 +211,76 @@ async def approve_action(
     action.status = ActionStatus.APPROVED
     await db.flush()
     return AgentActionResponse.model_validate(action)
+
+
+async def run_agent_cycle(
+    db: AsyncSession,
+    merchant_id: int,
+    task_type: str = "full_cycle",
+    payload: dict[str, Any] | None = None,
+) -> AgentRunResponse:
+    """Kick off an agent cycle via the worker and return the result."""
+    valid_types = {"full_cycle", "pricing", "inventory", "analytics"}
+    if task_type not in valid_types:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid task_type: {task_type}. Must be one of: {sorted(valid_types)}",
+        )
+
+    # Check that the relevant agent(s) are enabled
+    if task_type != "full_cycle":
+        at = _validate_agent_type(task_type)
+        cfg_result = await db.execute(
+            select(AgentConfig).where(
+                and_(
+                    AgentConfig.merchant_id == merchant_id,
+                    AgentConfig.agent_type == at,
+                )
+            )
+        )
+        cfg = cfg_result.scalar_one_or_none()
+        if cfg and not cfg.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Agent '{task_type}' is disabled for this merchant.",
+            )
+
+    log = logger.bind(merchant_id=merchant_id, task_type=task_type)
+    log.info("agent_cycle_api_triggered")
+
+    try:
+        from packages.agents.worker import run_cycle
+
+        result = await run_cycle(
+            db=db,
+            merchant_id=merchant_id,
+            task_type=task_type,
+            payload=payload,
+        )
+
+        return AgentRunResponse(
+            task_id=result.task_id,
+            agent_name=result.agent_name,
+            success=result.success,
+            actions_proposed=result.actions_proposed,
+            actions_executed=result.actions_executed,
+            actions_rejected=result.actions_rejected,
+            summary=result.summary,
+            errors=result.errors,
+            duration_ms=result.duration_ms,
+        )
+    except ImportError:
+        log.warning("agent_worker_not_available")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Agent worker is not available. Ensure the agents package is installed.",
+        )
+    except Exception as exc:
+        log.error("agent_cycle_api_failed", error=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Agent cycle failed: {str(exc)}",
+        )
 
 
 async def reject_action(
