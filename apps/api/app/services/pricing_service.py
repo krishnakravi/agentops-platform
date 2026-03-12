@@ -1,6 +1,6 @@
 """Price optimization logic and price history management."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
@@ -107,5 +107,5 @@ async def update_product_price(
         new_price=data.new_price,
         reason=data.reason,
         decided_by=DecidedBy.HUMAN.value,
-        created_at=price_history.created_at or datetime.now(timezone.utc),
+        created_at=price_history.created_at or datetime.now(UTC),
     )

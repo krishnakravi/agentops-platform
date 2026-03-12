@@ -3,8 +3,8 @@
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
 
 logger = logging.getLogger("agentops.events")
 
@@ -20,7 +20,11 @@ class EventBroadcaster:
             self._subscribers[merchant_id] = []
         queue: asyncio.Queue = asyncio.Queue(maxsize=100)
         self._subscribers[merchant_id].append(queue)
-        logger.info("New SSE subscriber for merchant %d (total: %d)", merchant_id, len(self._subscribers[merchant_id]))
+        logger.info(
+            "New SSE subscriber for merchant %d (total: %d)",
+            merchant_id,
+            len(self._subscribers[merchant_id]),
+        )
         return queue
 
     def unsubscribe(self, merchant_id: int, queue: asyncio.Queue) -> None:
@@ -36,7 +40,7 @@ class EventBroadcaster:
         message = json.dumps({
             "event": event_type,
             "data": data,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
         })
         if merchant_id in self._subscribers:
             for queue in self._subscribers[merchant_id]:
@@ -49,15 +53,18 @@ class EventBroadcaster:
         queue = self.subscribe(merchant_id)
         try:
             # Send initial heartbeat
-            yield json.dumps({"event": "connected", "timestamp": datetime.now(timezone.utc).isoformat()})
+            yield json.dumps({"event": "connected", "timestamp": datetime.now(UTC).isoformat()})
 
             while True:
                 try:
                     message = await asyncio.wait_for(queue.get(), timeout=30.0)
                     yield message
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     # Send heartbeat to keep connection alive
-                    yield json.dumps({"event": "heartbeat", "timestamp": datetime.now(timezone.utc).isoformat()})
+                    yield json.dumps({
+                        "event": "heartbeat",
+                        "timestamp": datetime.now(UTC).isoformat(),
+                    })
         finally:
             self.unsubscribe(merchant_id, queue)
 

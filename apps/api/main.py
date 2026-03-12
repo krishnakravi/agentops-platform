@@ -17,7 +17,10 @@ from app.routers import (
     dashboard,
     events,
     inventory,
+    orders,
     products,
+)
+from app.routers import (
     settings as settings_router,
 )
 
@@ -51,6 +54,7 @@ app.include_router(inventory.router, prefix="/api/inventory", tags=["Inventory"]
 app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 app.include_router(settings_router.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(events.router, prefix="/api/events", tags=["Events"])
+app.include_router(orders.router, prefix="/api/orders", tags=["Orders"])
 
 
 @app.get("/api/health")

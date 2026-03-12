@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
 
 
-class PlanType(str, enum.Enum):
+class PlanType(enum.StrEnum):
     FREE = "free"
     PRO = "pro"
     ENTERPRISE = "enterprise"
@@ -35,6 +35,7 @@ class Merchant(TimestampMixin, Base):
         "AgentAction", back_populates="merchant", cascade="all, delete-orphan"
     )
     alerts = relationship("Alert", back_populates="merchant", cascade="all, delete-orphan")
+    orders = relationship("Order", back_populates="merchant", cascade="all, delete-orphan")
     integrations = relationship(
         "Integration", back_populates="merchant", cascade="all, delete-orphan"
     )

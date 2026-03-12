@@ -8,6 +8,7 @@ from app.models.channel import Channel
 from app.models.integration import Integration
 from app.models.inventory import Inventory
 from app.models.merchant import Merchant
+from app.models.order import Order
 from app.models.price_history import PriceHistory
 from app.models.product import Product
 from app.models.user import User
@@ -18,6 +19,7 @@ __all__ = [
     "User",
     "Product",
     "Channel",
+    "Order",
     "PriceHistory",
     "Inventory",
     "AgentAction",

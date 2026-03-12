@@ -46,17 +46,38 @@ export function useApi<T>(
 }
 
 /**
+ * Hook for mutating data (POST/PUT/DELETE) with loading and error states.
+ */
+export function useMutation<TArgs extends unknown[], TResult = unknown>(
+  mutationFn: (...args: TArgs) => Promise<TResult>
+) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const mutate = useCallback(
+    async (...args: TArgs): Promise<TResult | null> => {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await mutationFn(...args);
+        return result;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Request failed");
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [mutationFn]
+  );
+
+  return { mutate, loading, error };
+}
+
+/**
  * Returns stored auth token or null.
  */
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("agentops_token");
-}
-
-/**
- * Returns auth headers for API calls.
- */
-export function getAuthHeaders(): Record<string, string> {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
 }

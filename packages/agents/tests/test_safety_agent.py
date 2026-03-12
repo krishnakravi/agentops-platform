@@ -5,12 +5,10 @@ from __future__ import annotations
 import json
 
 import pytest
-import respx
 
-from ..base_agent import AgentContext, AgentType, ProposedAction, RiskLevel
+from ..base_agent import AgentContext, AgentType, ProposedAction
 from ..config import AgentConfig, AutonomyLevel
 from ..guardrails.policies import AutonomyPolicy
-from ..guardrails.risk_assessor import RiskAssessor
 from ..safety_agent import SafetyAgent
 from .conftest import mock_model_response
 

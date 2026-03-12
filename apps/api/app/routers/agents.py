@@ -9,6 +9,8 @@ from app.schemas.agent import (
     AgentActionResponse,
     AgentConfigResponse,
     AgentConfigUpdateRequest,
+    AgentRunRequest,
+    AgentRunResponse,
     AgentSummary,
     AgentToggleRequest,
 )
@@ -53,6 +55,14 @@ async def update_agent_config(
     agent_type: str, data: AgentConfigUpdateRequest, user: CurrentUser, db: DBSession
 ):
     return await agent_service.update_agent_config(db, user.merchant_id, agent_type, data)
+
+
+@router.post("/run", response_model=AgentRunResponse)
+async def run_agent_cycle(body: AgentRunRequest, user: CurrentUser, db: DBSession):
+    """Trigger an agent execution cycle (pricing, inventory, analytics, or full_cycle)."""
+    return await agent_service.run_agent_cycle(
+        db, user.merchant_id, body.task_type, body.payload
+    )
 
 
 @router.post("/{agent_type}/approve/{action_id}", response_model=AgentActionResponse)

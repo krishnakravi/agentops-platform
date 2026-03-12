@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 
-class DecidedBy(str, enum.Enum):
+class DecidedBy(enum.StrEnum):
     AGENT = "agent"
     HUMAN = "human"
 

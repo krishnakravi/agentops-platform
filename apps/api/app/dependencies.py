@@ -1,6 +1,5 @@
 """FastAPI dependencies for authentication and database sessions."""
 
-from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status

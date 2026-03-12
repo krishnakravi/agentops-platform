@@ -9,14 +9,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 
-class AlertType(str, enum.Enum):
+class AlertType(enum.StrEnum):
     PRICE = "price"
     INVENTORY = "inventory"
     ANOMALY = "anomaly"
     SYSTEM = "system"
 
 
-class AlertSeverity(str, enum.Enum):
+class AlertSeverity(enum.StrEnum):
     INFO = "info"
     WARNING = "warning"
     CRITICAL = "critical"

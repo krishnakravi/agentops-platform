@@ -33,3 +33,4 @@ class Product(Base):
     inventory_items = relationship(
         "Inventory", back_populates="product", cascade="all, delete-orphan"
     )
+    orders = relationship("Order", back_populates="product")

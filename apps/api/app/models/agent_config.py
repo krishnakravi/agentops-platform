@@ -9,7 +9,7 @@ from app.models.agent_action import AgentType
 from app.models.base import Base, TimestampMixin
 
 
-class AutonomyLevel(str, enum.Enum):
+class AutonomyLevel(enum.StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"

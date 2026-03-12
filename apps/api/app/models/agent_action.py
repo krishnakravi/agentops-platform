@@ -9,20 +9,20 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 
-class AgentType(str, enum.Enum):
+class AgentType(enum.StrEnum):
     PRICING = "pricing"
     INVENTORY = "inventory"
     ANALYTICS = "analytics"
     SAFETY = "safety"
 
 
-class RiskLevel(str, enum.Enum):
+class RiskLevel(enum.StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
 
 
-class ActionStatus(str, enum.Enum):
+class ActionStatus(enum.StrEnum):
     PROPOSED = "proposed"
     APPROVED = "approved"
     EXECUTED = "executed"

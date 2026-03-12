@@ -13,13 +13,11 @@ from typing import Any
 import structlog
 
 from .base_agent import (
-    AgentAction,
     AgentContext,
     AgentResult,
     AgentType,
     BaseAgent,
     ProposedAction,
-    RiskLevel,
 )
 from .config import AgentConfig, ModelId
 from .events.event_types import PriceChanged

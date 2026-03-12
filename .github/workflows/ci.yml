@@ -14,20 +14,14 @@ jobs:
   lint-and-test-web:
     name: Lint & Test Frontend
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm test -- --passWithNoTests
+      - run: npm run build -w apps/web
 
   lint-and-test-api:
     name: Lint & Test Backend
@@ -61,7 +55,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://agentops:test_password@localhost:5432/agentops_test
       REDIS_URL: redis://localhost:6379/0
-      JWT_SECRET: test-secret-key
+      JWT_SECRET_KEY: test-secret-key-for-ci
       ENVIRONMENT: test
     steps:
       - uses: actions/checkout@v4

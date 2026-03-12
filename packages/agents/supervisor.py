@@ -7,24 +7,18 @@ and routes all actions through the safety agent before execution.
 
 from __future__ import annotations
 
-import asyncio
-import time
-from typing import Any
 
 import structlog
 
 from .analytics_agent import AnalyticsAgent
 from .base_agent import (
-    ActionResult,
     AgentContext,
     AgentResult,
     AgentType,
     BaseAgent,
-    ProposedAction,
 )
 from .config import AgentConfig, ModelId
 from .events.event_bus import EventBus
-from .events.event_types import AgentStatusChanged, EventType
 from .guardrails.circuit_breaker import CircuitBreaker
 from .guardrails.rate_limiter import RateLimiter
 from .inventory_agent import InventoryAgent

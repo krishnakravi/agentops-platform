@@ -82,8 +82,6 @@ class InventoryAgent(BaseAgent):
         self._risk_assessor = risk_assessor or RiskAssessor(config.guardrails)
 
     async def _execute(self, context: AgentContext) -> AgentResult:
-        merchant_id = context.merchant_id
-
         # Step 1: Gather inventory from all channels
         inventory_data = await self._gather_inventory(context)
         if not inventory_data:

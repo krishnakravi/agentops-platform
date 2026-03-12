@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import json
 
 import httpx
 import pytest
 import respx
 
-from ..base_agent import AgentContext, AgentStatus, RiskLevel
+from ..base_agent import AgentContext, AgentStatus
 from ..config import AgentConfig
 from ..pricing_agent import PricingAgent
 from ..tools.shopify_tools import ShopifyTools
-from ..tools.amazon_tools import AmazonTools
 from .conftest import (
     MOCK_PRICING_RECOMMENDATIONS,
     MOCK_SHOPIFY_PRODUCTS,

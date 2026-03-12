@@ -10,7 +10,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentops_dev_2024}
       POSTGRES_DB: agentops
     ports:
-      - "5432:5432"
+      # Host port 5433 to avoid conflict with local PostgreSQL on 5432
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql

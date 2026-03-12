@@ -52,3 +52,23 @@ class AgentConfigUpdateRequest(BaseModel):
 
 class AgentToggleRequest(BaseModel):
     enabled: bool
+
+
+class AgentRunRequest(BaseModel):
+    task_type: str = Field(
+        default="full_cycle",
+        description="One of: full_cycle, pricing, inventory, analytics",
+    )
+    payload: dict | None = Field(default=None, description="Additional context for the agent")
+
+
+class AgentRunResponse(BaseModel):
+    task_id: str
+    agent_name: str
+    success: bool
+    actions_proposed: int = 0
+    actions_executed: int = 0
+    actions_rejected: int = 0
+    summary: str = ""
+    errors: list[str] = []
+    duration_ms: float | None = None

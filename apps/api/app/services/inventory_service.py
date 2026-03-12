@@ -3,7 +3,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
 
 from app.models.channel import Channel
 from app.models.inventory import Inventory
@@ -31,7 +30,11 @@ async def get_inventory_grid(
             "product_name": product_name,
             "product_sku": product_sku,
             "channel_id": inv.channel_id,
-            "channel_name": channel_name.value if hasattr(channel_name, "value") else str(channel_name),
+            "channel_name": (
+                channel_name.value
+                if hasattr(channel_name, "value")
+                else str(channel_name)
+            ),
             "quantity": inv.quantity,
             "reserved": inv.reserved,
             "available": inv.quantity - inv.reserved,
