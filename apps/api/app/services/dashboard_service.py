@@ -1,6 +1,6 @@
 """Dashboard service - aggregates KPIs and overview data from real orders."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +22,7 @@ async def get_kpis(db: AsyncSession, merchant_id: int) -> KPIResponse:
     total_products = products_result.scalar() or 0
 
     # Revenue from real orders (last 30 days, excluding cancelled/refunded)
-    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
+    thirty_days_ago = datetime.now(UTC) - timedelta(days=30)
     revenue_result = await db.execute(
         select(func.sum(Order.total)).where(
             and_(
@@ -143,7 +143,7 @@ async def get_dashboard_overview(db: AsyncSession, merchant_id: int) -> Dashboar
     # Revenue trend (last 7 days from real orders)
     revenue_trend = []
     for i in range(6, -1, -1):
-        day = datetime.now(timezone.utc) - timedelta(days=i)
+        day = datetime.now(UTC) - timedelta(days=i)
         day_start = day.replace(hour=0, minute=0, second=0, microsecond=0)
         day_end = day_start + timedelta(days=1)
         result = await db.execute(

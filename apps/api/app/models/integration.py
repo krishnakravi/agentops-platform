@@ -9,13 +9,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 
-class IntegrationProvider(str, enum.Enum):
+class IntegrationProvider(enum.StrEnum):
     SHOPIFY = "shopify"
     AMAZON = "amazon"
     STRIPE = "stripe"
 
 
-class IntegrationStatus(str, enum.Enum):
+class IntegrationStatus(enum.StrEnum):
     ACTIVE = "active"
     INACTIVE = "inactive"
     ERROR = "error"

@@ -19,6 +19,8 @@ from app.routers import (
     inventory,
     orders,
     products,
+)
+from app.routers import (
     settings as settings_router,
 )
 

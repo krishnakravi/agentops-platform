@@ -1,6 +1,6 @@
 """Analytics aggregation service — uses real Order data."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,12 +17,12 @@ async def get_pnl(
     db: AsyncSession, merchant_id: int, days: int = 30
 ) -> list[PnLResponse]:
     """Profit and loss by weekly periods over the specified days."""
-    start = datetime.now(timezone.utc) - timedelta(days=days)
+    start = datetime.now(UTC) - timedelta(days=days)
     periods = []
     current = start
 
-    while current < datetime.now(timezone.utc):
-        period_end = min(current + timedelta(days=7), datetime.now(timezone.utc))
+    while current < datetime.now(UTC):
+        period_end = min(current + timedelta(days=7), datetime.now(UTC))
 
         # Revenue from actual order totals
         rev_result = await db.execute(
@@ -119,7 +119,7 @@ async def get_by_channel(db: AsyncSession, merchant_id: int) -> list[ChannelBrea
 async def get_agent_roi(db: AsyncSession, merchant_id: int) -> list[AgentROIResponse]:
     """Agent impact on revenue — correlates actions with order revenue."""
     # Get total revenue for baseline
-    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
+    thirty_days_ago = datetime.now(UTC) - timedelta(days=30)
     total_rev_result = await db.execute(
         select(func.sum(Order.total)).where(
             and_(

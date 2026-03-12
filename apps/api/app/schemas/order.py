@@ -36,7 +36,7 @@ class OrderCreateRequest(BaseModel):
     external_order_id: str | None = None
     quantity: int = 1
     unit_price: float
-    total: float
+    total: float | None = None
     status: str = "confirmed"
     currency: str = "USD"
     customer_email: str | None = None

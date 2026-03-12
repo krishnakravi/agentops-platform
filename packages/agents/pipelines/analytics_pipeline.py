@@ -61,7 +61,6 @@ class AnalyticsPipeline:
 
     async def run(self, context: AgentContext) -> AnalyticsPipelineResult:
         start = time.monotonic()
-        errors: list[str] = []
         report_type = context.payload.get("report_type", "daily")
 
         # Stage 1: Ingest - gather all raw data

@@ -9,13 +9,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 
-class ChannelName(str, enum.Enum):
+class ChannelName(enum.StrEnum):
     SHOPIFY = "shopify"
     AMAZON = "amazon"
     EBAY = "ebay"
 
 
-class ChannelStatus(str, enum.Enum):
+class ChannelStatus(enum.StrEnum):
     CONNECTED = "connected"
     DISCONNECTED = "disconnected"
 

@@ -13,10 +13,8 @@ from typing import Any
 import structlog
 from pydantic import BaseModel, Field
 
-from ..base_agent import AgentContext, ProposedAction, RiskLevel
+from ..base_agent import AgentContext, ProposedAction
 from ..events.event_bus import EventBus
-from ..events.event_types import PriceChanged
-from ..guardrails.policies import AutonomyPolicy
 from ..guardrails.risk_assessor import RiskAssessor
 from ..pricing_agent import PricingAgent
 from ..safety_agent import SafetyAgent

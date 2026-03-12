@@ -200,7 +200,7 @@ const initialApiKeys: APIKey[] = [
 // --- Badge variant helper ---
 
 function integrationBadgeVariant(status: string): "active" | "error" | "paused" {
-  if (status === "connected") return "active";
+  if (status === "active" || status === "connected") return "active";
   if (status === "error") return "error";
   return "paused";
 }

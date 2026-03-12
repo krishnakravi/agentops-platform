@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
 
 import httpx
 import pytest
 import respx
 
-from ..base_agent import AgentContext, RiskLevel
+from ..base_agent import AgentContext
 from ..config import AgentConfig
 from ..inventory_agent import InventoryAgent
 from ..tools.shopify_tools import ShopifyTools

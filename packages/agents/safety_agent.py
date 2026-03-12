@@ -19,9 +19,8 @@ from .base_agent import (
     AgentType,
     BaseAgent,
     ProposedAction,
-    RiskLevel,
 )
-from .config import AgentConfig, AutonomyLevel, ModelId
+from .config import AgentConfig, ModelId
 from .events.event_types import ActionApproved, ActionRejected
 from .guardrails.policies import AutonomyPolicy
 from .guardrails.risk_assessor import RiskAssessor
@@ -136,7 +135,7 @@ class SafetyAgent(BaseAgent):
         )
 
         # Step 1: Classify risk
-        risk_level = self._risk_assessor.assess(action)
+        self._risk_assessor.assess(action)
 
         # Step 2: Check policy
         decision = self._policy.evaluate(action)

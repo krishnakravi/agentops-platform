@@ -315,7 +315,7 @@ export default function InventoryPage() {
 
   // Mutation for allocating inventory
   const { mutate: allocate, loading: allocating } = useMutation(
-    (id: number, data: Record<string, unknown>) => inventoryApi.allocate(id, data)
+    (id: number, quantity: number) => inventoryApi.allocate(id, quantity)
   );
 
   // Map backend alerts to frontend shape, falling back if API returned empty
@@ -338,11 +338,9 @@ export default function InventoryPage() {
 
   const handleAcceptRecommendation = useCallback(
     async (rec: AllocationRecommendation) => {
-      const result = await allocate(rec.productId, {
-        quantity: rec.quantity,
-        from_channel: rec.from.toLowerCase(),
-        to_channel: rec.to.toLowerCase(),
-      });
+      // NOTE: rec.productId is used as the inventory record ID for now.
+      // When real recommendations come from the API, they should include inventory_id.
+      const result = await allocate(rec.productId, rec.quantity);
       if (result !== null) {
         setDismissedRecs((prev) => new Set(prev).add(rec.id));
         refetchInventory();

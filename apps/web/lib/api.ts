@@ -135,8 +135,11 @@ export const productsApi = {
 export const inventoryApi = {
   list: () => api.get("/api/inventory"),
   alerts: () => api.get("/api/inventory/alerts"),
-  allocate: (id: number, data: Record<string, unknown>) =>
-    api.put(`/api/inventory/${id}/allocate`, data),
+  allocate: (id: number, quantity: number) =>
+    api.request(`/api/inventory/${id}/allocate`, {
+      method: "PUT",
+      params: { quantity: String(quantity) },
+    }),
 };
 
 // GET /api/analytics/pnl → list[PnLResponse]

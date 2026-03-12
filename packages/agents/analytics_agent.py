@@ -21,7 +21,7 @@ from .base_agent import (
     ProposedAction,
 )
 from .config import AgentConfig, ModelId
-from .events.event_types import AlertCreated, AnomalyDetected
+from .events.event_types import AnomalyDetected
 from .guardrails.risk_assessor import RiskAssessor
 from .tools.analytics_tools import AnalyticsTools
 from .tools.stripe_tools import StripeTools

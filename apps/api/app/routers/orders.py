@@ -1,5 +1,7 @@
 """Order routes — CRUD for real e-commerce orders."""
 
+from decimal import Decimal
+
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 
@@ -23,7 +25,16 @@ async def list_orders(
     query = select(Order).where(Order.merchant_id == user.merchant_id)
 
     if status:
-        query = query.where(Order.status == OrderStatus(status))
+        try:
+            query = query.where(Order.status == OrderStatus(status))
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Invalid status '{status}'. "
+                    f"Must be one of: {[s.value for s in OrderStatus]}"
+                ),
+            )
     if channel_id:
         query = query.where(Order.channel_id == channel_id)
 
@@ -62,6 +73,21 @@ async def get_order(order_id: int, user: CurrentUser, db: DBSession):
 @router.post("", response_model=OrderResponse, status_code=201)
 async def create_order(body: OrderCreateRequest, user: CurrentUser, db: DBSession):
     """Create a new order (used by MCP sync or manual entry)."""
+    try:
+        order_status = OrderStatus(body.status)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Invalid status '{body.status}'. "
+                f"Must be one of: {[s.value for s in OrderStatus]}"
+            ),
+        )
+
+    # Server-side total validation: default to unit_price * quantity if not provided
+    expected_total = Decimal(str(body.unit_price)) * body.quantity
+    total = body.total if body.total is not None else float(expected_total)
+
     order = Order(
         merchant_id=user.merchant_id,
         channel_id=body.channel_id,
@@ -69,8 +95,8 @@ async def create_order(body: OrderCreateRequest, user: CurrentUser, db: DBSessio
         external_order_id=body.external_order_id,
         quantity=body.quantity,
         unit_price=body.unit_price,
-        total=body.total,
-        status=OrderStatus(body.status),
+        total=total,
+        status=order_status,
         currency=body.currency,
         customer_email=body.customer_email,
     )

@@ -1,6 +1,6 @@
 """Agent management service - action logging, config management, cycle execution."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -27,7 +27,10 @@ def _validate_agent_type(agent_type: str) -> AgentType:
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid agent type: {agent_type}. Must be one of: {[t.value for t in AgentType]}",
+            detail=(
+                f"Invalid agent type: {agent_type}. "
+                f"Must be one of: {[t.value for t in AgentType]}"
+            ),
         )
 
 
@@ -38,7 +41,7 @@ async def list_agents(db: AsyncSession, merchant_id: int) -> list[AgentSummary]:
     configs = configs_result.scalars().all()
 
     summaries = []
-    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
     for config in configs:
         # Actions today

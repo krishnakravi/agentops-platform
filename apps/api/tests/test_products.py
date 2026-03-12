@@ -4,7 +4,6 @@ import pytest
 from httpx import AsyncClient
 
 
-
 @pytest.mark.asyncio
 async def test_list_products_empty(client: AsyncClient, auth_headers: dict):
     response = await client.get("/api/products", headers=auth_headers)

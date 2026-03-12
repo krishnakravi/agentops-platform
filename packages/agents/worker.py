@@ -13,7 +13,7 @@ import structlog
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .base_agent import AgentContext, AgentResult, ProposedAction
+from .base_agent import AgentContext, AgentResult
 from .config import AgentConfig
 from .inventory_agent import InventoryAgent
 from .pricing_agent import PricingAgent
@@ -55,9 +55,13 @@ async def _load_marketplace_tools(
             continue
 
         if integration.provider == IntegrationProvider.SHOPIFY:
-            shop_domain = config_data.get("shop_domain", "")
+            # Accept both seed-format ("store") and full credential keys ("shop_domain")
+            shop_domain = (
+                config_data.get("shop_domain")
+                or config_data.get("store", "")
+            )
             access_token = config_data.get("access_token", "")
-            if shop_domain and access_token:
+            if shop_domain:
                 shopify_tools = ShopifyTools(
                     shop_domain=shop_domain,
                     access_token=access_token,
@@ -65,9 +69,16 @@ async def _load_marketplace_tools(
                 logger.info("shopify_tools_loaded", merchant_id=merchant_id)
 
         elif integration.provider == IntegrationProvider.AMAZON:
-            marketplace_id = config_data.get("marketplace_id", "")
-            refresh_token = config_data.get("refresh_token", "")
-            if marketplace_id and refresh_token:
+            # Accept both seed-format ("marketplace") and full credential keys ("marketplace_id")
+            marketplace_id = (
+                config_data.get("marketplace_id")
+                or config_data.get("marketplace", "")
+            )
+            refresh_token = (
+                config_data.get("refresh_token")
+                or config_data.get("mws_auth_token", "")
+            )
+            if marketplace_id:
                 amazon_tools = AmazonTools(
                     marketplace_id=marketplace_id,
                     refresh_token=refresh_token,
@@ -124,7 +135,6 @@ async def run_cycle(
 
         # Persist proposed actions from the result into the DB
         proposed_actions = result.data.get("proposed_actions", [])
-        reviews = result.data.get("sub_results", [])
         await _persist_actions(db, merchant_id, result, proposed_actions)
 
         log.info(
